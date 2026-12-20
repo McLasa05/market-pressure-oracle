@@ -1,13 +1,12 @@
 # Market Pressure Oracle
 
 *An Intelligent Contract on GenLayer that measures buy/sell pressure on any Binance USDT pair and raises a risk alert.*
-*Un Intelligent Contract en GenLayer que mide la presión compradora/vendedora de cualquier par USDT de Binance y lanza una alerta de riesgo.*
 
-> v2 of [BTC Buy Pressure Light](https://github.com/McLasa05/btc-buy-pressure-light). / v2 de BTC Buy Pressure Light.
+> v2 of [BTC Buy Pressure Light](https://github.com/McLasa05/btc-buy-pressure-light).
 
 ---
 
-## What it does / Qué hace
+## What it does
 
 For a pair such as `BTCUSDT`, the contract reads the **last closed 1-hour candle** from Binance and stores:
 
@@ -20,15 +19,11 @@ For a pair such as `BTCUSDT`, the contract reads the **last closed 1-hour candle
 
 One reading is kept **per pair**, and a candle can never be recorded twice or replaced by an older one.
 
-*Para un par como `BTCUSDT`, el contrato lee la **última vela de 1 hora ya cerrada** de Binance y guarda la compra agresiva, el cambio de precio, un color y una alerta. Guarda una lectura por par, y nunca registra dos veces la misma vela ni una más antigua.*
-
 Why both numbers? Pressure and price do not always move together: in testing, BTC had 59 % aggressive buying while the price **fell** 0.09 %, and ETH rose 2.23 % with balanced pressure. The alert fires only when both agree.
-
-*¿Por qué las dos cifras? Presión y precio no siempre van juntos. La alerta solo salta cuando coinciden.*
 
 ---
 
-## How consensus works / Cómo funciona el consenso
+## How consensus works
 
 Data from the web is non-deterministic, so the contract uses `gl.vm.run_nondet_default(leader_fn, validator_fn)` with a **custom validator**:
 
@@ -39,11 +34,9 @@ Data from the web is non-deterministic, so the contract uses `gl.vm.run_nondet_d
 
 After consensus, the rest of the code is deterministic: it rejects already-recorded candles, computes the color and the alert, and stores the reading.
 
-*El líder mide la vela; cada validador pide a Binance esa misma vela por su hora de inicio, recalcula y solo está de acuerdo si coincide. Se usan solo enteros para que todos los nodos obtengan exactamente el mismo resultado.*
-
 ---
 
-## Methods / Métodos
+## Methods
 
 | Method | Type | Description |
 |---|---|---|
@@ -56,7 +49,7 @@ After consensus, the rest of the code is deterministic: it rejects already-recor
 
 ---
 
-## How to try it / Cómo probarlo
+## How to try it
 
 1. Open [GenLayer Studio](https://studio.genlayer.com) and load `market_pressure_oracle.py`.
 2. Deploy with `55, 45, 60, 150`.
@@ -66,11 +59,9 @@ After consensus, the rest of the code is deterministic: it rejects already-recor
 
 Tip: to test error cases without spending gas, tick **Simulation Mode** in Write Methods.
 
-*Consejo: para probar errores sin gastar, marca **Simulation Mode** en Write Methods.*
-
 ---
 
-## Test results / Resultados de las pruebas (GenLayer Studio, 17–19 Dec 2026)
+## Test results (GenLayer Studio, 17–19 Dec 2026)
 
 | # | Test | Result |
 |---|---|---|
@@ -89,7 +80,7 @@ Tip: to test error cases without spending gas, tick **Simulation Mode** in Write
 **T7: reading**
 ![T7](capturas/t7-get-reading.png)
 
-**T10: duplicate candle rejected.** The transaction is *ACCEPTED* because the validators **agreed on the result**, and the result was a rollback: nothing was stored. / *ACCEPTED significa que los validadores coinciden en el resultado, aunque ese resultado sea un error.*
+**T10: duplicate candle rejected.** The transaction is *ACCEPTED* because the validators **agreed on the result**, and the result was a rollback: nothing was stored.
 ![T10](capturas/t10-rollback.png)
 
 **T13: unknown pair**
@@ -97,11 +88,9 @@ Tip: to test error cases without spending gas, tick **Simulation Mode** in Write
 
 ---
 
-## Automated tests / Tests automáticos
+## Automated tests
 
 `tests/test_market_pressure_oracle.py` has 18 tests that run in **direct mode** with [genlayer-test](https://docs.genlayer.com/api-references/genlayer-test): no Docker, no network, Binance answers are mocked. They cover colors and alerts, duplicate candles, bad symbols, invalid levels, owner-only access and the custom validator (honest leader, lying leader, stale candle, hour change).
-
-*18 tests en modo directo: sin Docker ni red; las respuestas de Binance son falsas (mock). Cubren colores, alertas, errores y el validador propio.*
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate   # Python 3.12+
@@ -109,14 +98,14 @@ pip install genlayer-test
 pytest tests/ -v
 ```
 
-## Technical notes / Notas técnicas
+## Technical notes
 
 - SDK: `py-genlayer` v0.4.0 (`Depends: py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0`).
 - Uses `gl.storage.TreeMap` and `gl.vm.run_nondet_default`, as in GenLayer's official Studio test contracts for this version.
 - Data source: `https://data-api.binance.vision/api/v3/klines` (public market data, no API key).
-- Not financial advice. This is a learning project. / *No es consejo financiero. Es un proyecto de aprendizaje.*
+- Not financial advice. This is a learning project.
 
-## Deployments / Despliegues
+## Deployments
 
 - GenLayer Studio: `0xCa86F78843ef19635e25218255f456c0d0078Adc`
 - Genlayer Clarke Testnet: `0xFAed535974790D3A971097F605ae1dc37C84ebb9` (deployed 20 Dec 2026, levels 55/45/60/150)
