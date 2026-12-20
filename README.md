@@ -107,6 +107,6 @@ pytest tests/ -v
 
 ## Deployments
 
-- GenLayer Studio: `0xCa86F78843ef19635e25218255f456c0d0078Adc`
+- GenLayer Studio (Studionet, where tests T4–T13 ran): [`0xCa86F78843ef19635e25218255f456c0d0078Adc`](https://explorer-studio.genlayer.com/address/0xCa86F78843ef19635e25218255f456c0d0078Adc)
 - Genlayer Clarke Testnet: [`0xFAed535974790D3A971097F605ae1dc37C84ebb9`](https://scan.clarke.genlayer.com/address/0xFAed535974790D3A971097F605ae1dc37C84ebb9) (deployed 20 Dec 2026, levels 55/45/60/150)
   - First reading on Clarke (20 Dec 2026, BTCUSDT, candle 09:00 UTC): buy 48.31 %, change −0.24 %, amber, NONE. Checked against Binance (open 46,589.48, close 46,476.03, vol 407.35, taker buy 196.81): exact match.
