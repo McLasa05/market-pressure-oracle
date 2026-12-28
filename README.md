@@ -28,8 +28,8 @@ Why both numbers? Pressure and price do not always move together: in testing, BT
 Data from the web is non-deterministic, so the contract uses `gl.vm.run_nondet_default(leader_fn, validator_fn)` with a **custom validator**:
 
 1. **Leader**: fetches the last closed candle and reports `{open_time, buy_bp, change_bp}`.
-2. **Validators**: do not trust the leader. Each one asks Binance for **that exact candle by its open time**, recomputes both numbers and agrees only if they match exactly.
-3. **Hour-boundary tolerance**: validators also accept the previous closed candle, so a leader and a validator that run on either side of an hour change still agree.
+2. **Validators**: do not trust the leader. Each one fetches **its own newest closed candle**, recomputes both numbers and agrees only if the leader reported **exactly that candle** (same open time, same numbers).
+3. **No older candles**: a report about any other hour is rejected, even if its numbers are correct. A stale but honest reading can never hide a newer `AGGRESSIVE_DROP` or `AGGRESSIVE_RALLY`. If leader and validators run on opposite sides of an hour change they disagree, the transaction fails and nothing is stored; it can simply be sent again.
 4. **Integers only**: prices are converted to 8-decimal integers (no float, no `Decimal`), so every node gets the same result.
 
 After consensus, the rest of the code is deterministic: it rejects already-recorded candles, computes the color and the alert, and stores the reading.
@@ -90,7 +90,7 @@ Tip: to test error cases without spending gas, tick **Simulation Mode** in Write
 
 ## Automated tests
 
-`tests/test_market_pressure_oracle.py` has 18 tests that run in **direct mode** with [genlayer-test](https://docs.genlayer.com/api-references/genlayer-test): no Docker, no network, Binance answers are mocked. They cover colors and alerts, duplicate candles, bad symbols, invalid levels, owner-only access and the custom validator (honest leader, lying leader, stale candle, hour change).
+`tests/test_market_pressure_oracle.py` has 19 tests that run in **direct mode** with [genlayer-test](https://docs.genlayer.com/api-references/genlayer-test): no Docker, no network, Binance answers are mocked. They cover colors and alerts, duplicate candles, bad symbols, invalid levels, owner-only access and the custom validator (honest leader, lying leader, stale candle, previous candle after an hour change, and an older candle that would hide an `AGGRESSIVE_DROP`).
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate   # Python 3.12+
@@ -105,7 +105,18 @@ pytest tests/ -v
 - Data source: `https://data-api.binance.vision/api/v3/klines` (public market data, no API key).
 - Not financial advice. This is a learning project.
 
+## Changelog
+
+- **v2.1 (28 Dec 2026)**: review fix. Validators used to accept either of the two most recent closed candles ("hour-boundary tolerance"). With no stored reading, a leader could report the older candle (alert `NONE`) while the newest one required `AGGRESSIVE_DROP`, and validators would accept it. Validators now require an exact match with their own newest closed candle and reject any disagreement on the hour. New test: `test_validator_rejects_older_candle_that_hides_a_drop`.
+- **v2.0 (20 Dec 2026)**: first release.
+
 ## Deployments
+
+v2.1 (current code):
+
+- _Pending redeploy._
+
+v2.0 (before the review fix, kept for the test history above):
 
 - GenLayer Studio (Studionet, where tests T4–T13 ran): [`0xCa86F78843ef19635e25218255f456c0d0078Adc`](https://explorer-studio.genlayer.com/address/0xCa86F78843ef19635e25218255f456c0d0078Adc)
 - Genlayer Clarke Testnet: [`0xFAed535974790D3A971097F605ae1dc37C84ebb9`](https://scan.clarke.genlayer.com/address/0xFAed535974790D3A971097F605ae1dc37C84ebb9) (deployed 20 Dec 2026, levels 55/45/60/150)

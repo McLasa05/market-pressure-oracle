@@ -21,12 +21,16 @@ import json
 #
 # Consensus design / Diseno del consenso:
 #   The LEADER measures the candle and reports {open_time, buy_bp, change_bp}.
-#   Each VALIDATOR does not trust it blindly: it fetches that exact candle from
-#   Binance by its open time, recomputes both numbers and agrees only if they match.
-#   It also accepts the previous candle, so a leader and a validator that run on
-#   both sides of an hour boundary still agree. (gl.vm.run_nondet_default)
-#   El LIDER mide la vela. Cada VALIDADOR pide a Binance esa misma vela por su hora
-#   de inicio, recalcula los numeros y solo esta de acuerdo si coinciden.
+#   Each VALIDATOR does not trust it blindly: it fetches its OWN newest closed
+#   candle from Binance, recomputes both numbers and agrees only if the leader
+#   reported exactly that candle (same open time, same numbers). An older candle
+#   is always rejected, even if its numbers are right, so a stale reading can never
+#   hide a newer alert. If leader and validator straddle an hour change they
+#   disagree and the transaction simply fails; it can be sent again.
+#   (gl.vm.run_nondet_default)
+#   El LIDER mide la vela. Cada VALIDADOR pide a Binance SU ultima vela cerrada,
+#   recalcula los numeros y solo esta de acuerdo si el lider informo exactamente
+#   esa vela. Una vela anterior se rechaza siempre, aunque sus numeros sean ciertos.
 #
 # Units / Unidades: "bp" = basis points (1 % = 100 bp). Integers only, so every
 # node gets exactly the same result. Solo enteros: todos obtienen el mismo resultado.
@@ -134,14 +138,13 @@ class MarketPressureOracle(gl.contract.Contract):
             if not isinstance(leader_result, gl.vm.Return):
                 return False  # the leader failed / el lider fallo
             reported = leader_result.calldata
-            candles = _fetch_candles(symbol, 3)
-            closed = candles[:-1]  # drop the hour in progress / quitar la hora en curso
-            # Accept only one of the two most recent closed candles (hour-boundary tolerance).
-            # Solo se acepta una de las dos ultimas velas cerradas (margen por cambio de hora).
-            for candle in closed:
-                if int(candle[0]) == int(reported["open_time"]):
-                    return _measure(candle) == reported
-            return False  # stale or unknown candle / vela vieja o desconocida
+            candles = _fetch_candles(symbol, 2)
+            newest_closed = candles[0]  # [1] is the hour in progress / [1] es la hora en curso
+            # Exact match with the validator's own newest closed candle, nothing older.
+            # Coincidencia exacta con la ultima vela cerrada del validador, nada anterior.
+            if int(newest_closed[0]) != int(reported["open_time"]):
+                return False  # different hour: older, newer or unknown / otra hora
+            return _measure(newest_closed) == reported
 
         # Same call as GenLayer's own test contract (company_naming.py) for this SDK version.
         # La misma llamada que usa el contrato de prueba oficial de GenLayer para esta version.
