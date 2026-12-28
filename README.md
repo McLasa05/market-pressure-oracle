@@ -114,7 +114,7 @@ pytest tests/ -v
 
 v2.1 (current code):
 
-- _Pending redeploy._
+- GenLayer Studio (Studionet): [`0x4B83D15f7cd1cBc296974902129Ad8ED69E8c89a`](https://explorer-studio.genlayer.com/address/0x4B83D15f7cd1cBc296974902129Ad8ED69E8c89a) (deployed 28 Dec 2026, levels 55/45/60/150, deploy ACCEPTED with MAJORITY_AGREE)
 
 v2.0 (before the review fix, kept for the test history above):
 
