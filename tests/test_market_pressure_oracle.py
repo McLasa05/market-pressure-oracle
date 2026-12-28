@@ -29,12 +29,11 @@ REAL_T7 = candle(T0, "45607.24", "45564.43", "1104.06", "652.25")
 
 
 def mock_binance(vm, closed_candles, open_time_in_progress):
-    # The leader asks for limit=2 (last closed + in progress); validators ask for limit=3.
-    # El lider pide limit=2 (ultima cerrada + en curso); los validadores, limit=3.
+    # Leader and validators both ask for limit=2: [last closed candle, hour in progress].
+    # Lider y validadores piden limit=2: [ultima vela cerrada, hora en curso].
     in_progress = candle(open_time_in_progress, "1", "1", "1", "0.5")
     vm.clear_mocks()
     vm.mock_web(r"limit=2", {"status": 200, "body": json.dumps(closed_candles[-1:] + [in_progress])})
-    vm.mock_web(r"limit=3", {"status": 200, "body": json.dumps(closed_candles[-2:] + [in_progress])})
 
 
 def deploy(direct_deploy):
@@ -183,14 +182,30 @@ def test_validator_rejects_a_lying_leader(direct_vm, direct_deploy):
     assert direct_vm.run_validator(leader_result=fake) is False
 
 
-def test_validator_tolerates_hour_change(direct_vm, direct_deploy):
+def test_validator_rejects_previous_candle_after_hour_change(direct_vm, direct_deploy):
     # Leader measured the 14:00 candle; by the time the validator runs, 15:00 has closed too.
-    # El lider midio la vela de las 14:00; cuando llega el validador, ya cerro tambien la de las 15:00.
+    # The validator only accepts its own newest closed candle, so it disagrees.
+    # El lider midio la vela de las 14:00; cuando llega el validador ya cerro la de las 15:00.
+    # El validador solo acepta su ultima vela cerrada, asi que no esta de acuerdo.
     oracle = deploy(direct_deploy)
     mock_binance(direct_vm, [REAL_T7], T0 + HOUR)
     oracle.update("BTCUSDT")
     mock_binance(direct_vm, [REAL_T7, candle(T0 + HOUR, "1", "1", "1", "0.5")], T0 + 2 * HOUR)
-    assert direct_vm.run_validator() is True
+    assert direct_vm.run_validator() is False
+
+
+def test_validator_rejects_older_candle_that_hides_a_drop(direct_vm, direct_deploy):
+    # Reviewer's case: no stored reading, the leader reports the OLDER closed candle
+    # (honest numbers, alert NONE) while the newest closed candle is an AGGRESSIVE_DROP.
+    # Caso del revisor: el lider informa la vela ANTERIOR (numeros ciertos, sin alerta)
+    # mientras la ultima vela cerrada es una caida agresiva. Debe rechazarse.
+    oracle = deploy(direct_deploy)
+    drop = candle(T0 + HOUR, "100", "98", "100", "30")  # 70 % sell, -2 %
+    mock_binance(direct_vm, [REAL_T7, drop], T0 + 2 * HOUR)
+    oracle.update("BTCUSDT")
+    assert oracle.get_reading("BTCUSDT")["alert"] == "AGGRESSIVE_DROP"
+    older = {"open_time": T0, "buy_bp": 5907, "change_bp": -9}
+    assert direct_vm.run_validator(leader_result=older) is False
 
 
 def test_validator_rejects_stale_candle(direct_vm, direct_deploy):
